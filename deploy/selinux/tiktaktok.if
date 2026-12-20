@@ -1,0 +1,16 @@
+## <summary>TikTakTok game server.</summary>
+
+########################################
+## <summary>
+##	Read the TikTakTok configuration.
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`tiktaktok_read_config',`
+	gen_require(`
+		type tiktaktok_etc_t;
+	')
+	read_files_pattern($1, tiktaktok_etc_t, tiktaktok_etc_t)
+')

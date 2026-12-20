@@ -1,0 +1,6 @@
+[Unit]
+Description=Reload the TikTakTok TLS certificate
+
+[Service]
+Type=oneshot
+ExecStart=/bin/systemctl reload tiktaktok.service

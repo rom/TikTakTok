@@ -1,0 +1,11 @@
+# Reloads TikTakTok when its TLS certificate changes (e.g. after a Let's
+# Encrypt renewal). Enable with:  systemctl enable --now tiktaktok-certs-reload.path
+[Unit]
+Description=Watch the TikTakTok TLS certificate for changes
+
+[Path]
+PathChanged=/etc/tiktaktok/tls/fullchain.pem
+Unit=tiktaktok-certs-reload.service
+
+[Install]
+WantedBy=multi-user.target

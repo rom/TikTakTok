@@ -1,0 +1,14 @@
+body { font-family: system-ui, sans-serif; background: #15121c; color: #eee; margin: 0; }
+header { position: sticky; top: 0; background: #241d30; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; z-index: 2; }
+h1 { font-size: 18px; margin: 0 12px 0 0; }
+h2 { font-size: 15px; color: #ffb300; margin: 18px 0 8px; }
+main { padding: 0 16px 40px; }
+.grid { display: flex; flex-wrap: wrap; gap: 6px; }
+button { background: #3a2f4d; color: #fff; border: 1px solid #5b4a78; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+button:hover { background: #4b3d63; }
+button.primary { background: #c2185b; border-color: #e91e63; }
+button.boss { border-color: #ff5252; color: #ffcdd2; }
+button.mega { border-color: #e040fb; color: #f3e5f5; font-weight: bold; }
+.levels button { min-width: 92px; }
+pre { background: #0d0b12; padding: 10px; border-radius: 6px; white-space: pre-wrap; font-size: 12px; max-height: 480px; overflow: auto; }
+label { font-size: 13px; }

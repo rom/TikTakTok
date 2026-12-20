@@ -1,0 +1,43 @@
+# AppArmor profile for the TikTakTok server (Debian/Ubuntu/SUSE).
+# Install:  sudo cp deploy/apparmor/usr.local.bin.tiktaktok /etc/apparmor.d/
+#           sudo apparmor_parser -r /etc/apparmor.d/usr.local.bin.tiktaktok
+abi <abi/3.0>,
+include <tunables/global>
+
+profile tiktaktok /usr/local/bin/tiktaktok flags=(enforce) {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+
+  capability net_bind_service,
+  capability setpcap,
+  capability setuid,
+  capability setgid,
+
+  network inet stream,
+  network inet6 stream,
+  network unix dgram,
+  signal (receive) peer=unconfined,
+  signal (send, receive) peer=tiktaktok,
+
+  /usr/local/bin/tiktaktok mr,
+  /etc/tiktaktok/ r,
+  /etc/tiktaktok/** r,
+  /etc/letsencrypt/live/** r,
+  /etc/letsencrypt/archive/** r,
+  owner /var/lib/tiktaktok/ rw,
+  owner /var/lib/tiktaktok/** rwk,
+  owner /var/lib/private/tiktaktok/ rw,
+  owner /var/lib/private/tiktaktok/** rwk,
+  /etc/localtime r,
+  /usr/share/zoneinfo/** r,
+  /dev/null rw,
+  /proc/sys/net/core/somaxconn r,
+  /sys/kernel/mm/transparent_hugepage/hpage_pmd_size r,
+  owner /proc/@{pid}/** r,
+
+  deny /** x,
+  deny /etc/tiktaktok/** w,
+  deny ptrace,
+  deny mount,
+  deny /proc/sys/kernel/** w,
+}

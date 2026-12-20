@@ -1,0 +1,4 @@
+html, body { margin: 0; padding: 0; background: #000; overflow: hidden; height: 100%; }
+canvas { display: block; width: 100vw; height: 100vh; }
+#info { position: fixed; left: 6px; bottom: 6px; font: 12px monospace; color: #8f8; background: rgba(0,0,0,.55); padding: 3px 6px; border-radius: 4px; }
+#info.hide { display: none; }

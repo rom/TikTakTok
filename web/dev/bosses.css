@@ -1,0 +1,5 @@
+body { background: #0d0a14; color: #d8d0ea; font: 13px/1.4 system-ui, sans-serif; margin: 12px; }
+h1 { font-size: 18px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 14px 0 4px; color: #fff; }
+canvas { display: block; background: #15101f; border-radius: 6px; }
+pre { color: #9fe39f; margin: 4px 0; }

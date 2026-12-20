@@ -1,0 +1,7 @@
+/usr/local/bin/tiktaktok                    --  gen_context(system_u:object_r:tiktaktok_exec_t,s0)
+/etc/tiktaktok(/.*)?                            gen_context(system_u:object_r:tiktaktok_etc_t,s0)
+/etc/tiktaktok/tls(/.*)?                        gen_context(system_u:object_r:tiktaktok_cert_t,s0)
+/var/lib/tiktaktok(/.*)?                        gen_context(system_u:object_r:tiktaktok_var_lib_t,s0)
+/var/lib/private/tiktaktok(/.*)?                gen_context(system_u:object_r:tiktaktok_var_lib_t,s0)
+/usr/lib/systemd/system/tiktaktok.*         --  gen_context(system_u:object_r:tiktaktok_unit_file_t,s0)
+/etc/systemd/system/tiktaktok.*             --  gen_context(system_u:object_r:tiktaktok_unit_file_t,s0)

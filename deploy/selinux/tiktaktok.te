@@ -1,0 +1,88 @@
+# SELinux policy module for the TikTakTok server.
+# Build & install: deploy/selinux/build.sh   (needs selinux-policy-devel)
+#
+# The server runs in tiktaktok_t. It may bind its own ports, read its
+# configuration and certificates, and write only /var/lib/tiktaktok (the
+# top 10 lists). It cannot execute anything, connect out, or read other
+# services' files.
+policy_module(tiktaktok, 1.0.0)
+
+########################################
+# Declarations
+########################################
+
+type tiktaktok_t;
+type tiktaktok_exec_t;
+init_daemon_domain(tiktaktok_t, tiktaktok_exec_t)
+
+type tiktaktok_etc_t;
+files_config_file(tiktaktok_etc_t)
+
+type tiktaktok_cert_t;
+files_type(tiktaktok_cert_t)
+
+type tiktaktok_var_lib_t;
+files_type(tiktaktok_var_lib_t)
+
+# public port(s):  semanage port -a -t tiktaktok_port_t -p tcp 8080
+type tiktaktok_port_t;
+corenet_port(tiktaktok_port_t)
+
+type tiktaktok_unit_file_t;
+systemd_unit_file(tiktaktok_unit_file_t)
+
+########################################
+# Policy
+########################################
+
+allow tiktaktok_t self:process { signal_perms getsched setcap getcap };
+# setuid/setgid: only used when started as root without systemd (the server
+# then switches to the "tiktaktok" user itself); net_bind_service for 80/443.
+allow tiktaktok_t self:capability { net_bind_service setpcap setuid setgid };
+dontaudit tiktaktok_t self:capability { dac_override dac_read_search sys_admin sys_resource };
+allow tiktaktok_t self:fifo_file rw_fifo_file_perms;
+allow tiktaktok_t self:unix_dgram_socket create_socket_perms;
+
+allow tiktaktok_t self:tcp_socket create_stream_socket_perms;
+corenet_tcp_bind_generic_node(tiktaktok_t)
+allow tiktaktok_t tiktaktok_port_t:tcp_socket name_bind;
+corenet_tcp_bind_http_port(tiktaktok_t)
+corenet_tcp_bind_http_cache_port(tiktaktok_t)
+corenet_sendrecv_all_client_packets(tiktaktok_t)
+
+read_files_pattern(tiktaktok_t, tiktaktok_etc_t, tiktaktok_etc_t)
+list_dirs_pattern(tiktaktok_t, tiktaktok_etc_t, tiktaktok_etc_t)
+read_files_pattern(tiktaktok_t, tiktaktok_cert_t, tiktaktok_cert_t)
+read_lnk_files_pattern(tiktaktok_t, tiktaktok_cert_t, tiktaktok_cert_t)
+list_dirs_pattern(tiktaktok_t, tiktaktok_cert_t, tiktaktok_cert_t)
+manage_files_pattern(tiktaktok_t, tiktaktok_var_lib_t, tiktaktok_var_lib_t)
+manage_dirs_pattern(tiktaktok_t, tiktaktok_var_lib_t, tiktaktok_var_lib_t)
+files_var_lib_filetrans(tiktaktok_t, tiktaktok_var_lib_t, { dir file })
+
+kernel_read_system_state(tiktaktok_t)
+kernel_read_kernel_sysctls(tiktaktok_t)
+dev_read_urand(tiktaktok_t)
+dev_read_rand(tiktaktok_t)
+dev_rw_null(tiktaktok_t)
+files_read_etc_files(tiktaktok_t)
+miscfiles_read_localization(tiktaktok_t)
+sysnet_read_config(tiktaktok_t)
+logging_send_syslog_msg(tiktaktok_t)
+fs_getattr_all_fs(tiktaktok_t)
+auth_read_passwd(tiktaktok_t)
+
+optional_policy(`
+	miscfiles_read_generic_certs(tiktaktok_t)
+')
+
+# Let's Encrypt live/archive directories, when the certificate is used in place
+optional_policy(`
+	gen_require(`
+		type cert_t;
+	')
+	read_files_pattern(tiktaktok_t, cert_t, cert_t)
+	read_lnk_files_pattern(tiktaktok_t, cert_t, cert_t)
+')
+
+# explicitly never: executing files, writing the configuration
+neverallow tiktaktok_t tiktaktok_etc_t:file { write append };

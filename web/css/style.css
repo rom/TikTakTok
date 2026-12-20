@@ -291,3 +291,13 @@ table.top tr.me td { background: color-mix(in srgb, var(--accent) 22%, transpare
 .reduced *, .reduced *::before, .reduced *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .logo span, .press .btn.big, .level.next, .demo-banner { animation: none; } }
 .noscript { color: #fff; text-align: center; margin-top: 30vh; font-family: sans-serif; }
+
+/* ---------------------------------------------------------------- wild variant */
+.wild .wlabel { align-self: center; font-size: .72em; color: var(--ink2); white-space: nowrap; padding-left: .2em; }
+.wild .hb.on { box-shadow: 0 0 0 .12em var(--accent), 0 0 .9em color-mix(in srgb, var(--accent) 55%, transparent); }
+.hud-mark .ownchip { display: inline-grid; place-items: center; padding: 0 .55em; border-radius: 1em; font-size: .8em; font-weight: 700; color: #1a1420; background: var(--c); }
+.brief-howto { margin: .9em 0 .2em; padding: .7em 1em; border-radius: .8em; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 12%, rgba(0,0,0,.25)); }
+.brief-howto h4 { margin: 0 0 .35em; color: var(--accent); }
+.brief-howto p { margin: .25em 0; line-height: 1.45; }
+.toast { max-width: min(36em, 90vw); }
+@media (max-width: 600px) { .wild .wlabel { display: none; } }

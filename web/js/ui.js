@@ -348,6 +348,9 @@ export function briefing(app, level) {
       h('div', h('small', t('brief.games')), h('b', L.variants.map((v) => t('variant.' + v)).join(', '))),
       h('div', h('small', t('brief.hp')), h('b', '♦'.repeat(Math.min(14, L.hp)) + ' ' + L.hp)),
       h('div', h('small', t('brief.you')), h('b', '♥ ' + C.hearts(p.stats) + ' · ✦ ' + C.damage(p.stats)))),
+    L.variants.some((v) => v !== 'classic') ? h('div.brief-howto',
+      h('h4', t('brief.newRule')),
+      L.variants.filter((v) => v !== 'classic').map((v) => h('p', h('b', t('variant.' + v) + ': '), inline(t('help.variant.' + v))))) : null,
     h('p.small', practice ? t('brief.practice') : t('brief.rules')),
     h('div.actions', btn(t('ui.back'), () => { closeDialog(); campaign(app); }, { cls: 'ghost' }), btn(t('brief.start'), start, { cls: 'primary', autofocus: true })),
   ], { onClose: () => {} });
@@ -725,7 +728,7 @@ export function hud(app, m) {
     h('div.hud-bottom',
       h('button.hb.hint', { onclick: () => m.hint(), title: t('action.hint') }, '💡', h('span.n')),
       h('button.hb.undo', { onclick: () => m.undo(), title: t('action.undo') }, '↶', h('span.n')),
-      h('div.wild', h('button.hb.wx', { onclick: () => m.setWildMark(X), title: 'X' }, markSvg(X)), h('button.hb.wo', { onclick: () => m.setWildMark(O), title: 'O' }, markSvg(O))),
+      h('div.wild', h('small.wlabel', t('hud.wildPick')), h('button.hb.wx', { onclick: () => m.setWildMark(X), title: 'X' }, markSvg(X)), h('button.hb.wo', { onclick: () => m.setWildMark(O), title: 'O' }, markSvg(O))),
       h('button.hb.view', { onclick: () => app.setView(app.view === '3d' ? '2d' : '3d'), title: t('action.view') }, h('span.v')),
       h('button.hb.pausebtn', { onclick: () => pause(app), title: t('action.pause') }, '☰')),
     m.type === 'demo' ? h('div.demo-banner', h('b', t('demo.title')), h('span', t('demo.press'))) : null);
@@ -741,7 +744,7 @@ export function hudRefresh(app) {
   for (const side of ['left', 'right']) {
     const c = $('.hud-card.' + side, hudEl);
     const mark = g.v.wild ? null : m.markOfSeat(side);
-    $('.hud-mark', c).replaceChildren(mark ? markSvg(mark) : h('span', 'X/O'));
+    $('.hud-mark', c).replaceChildren(mark ? markSvg(mark) : h('span.ownchip', { title: t('hud.wildPick') }, 'X/O'));
     c.classList.toggle('turn', m.active && m.turnSeat === side);
     const meter = $('.hud-meter', c);
     if (m.type === 'campaign') {
@@ -758,6 +761,7 @@ export function hudRefresh(app) {
   else turnTxt = t('turn.player', { name: m.seats[ts].name });
   if (g.v.ultimate && !g.winner && m.seats[ts].kind === 'human') turnTxt += ' · ' + (g.nextBoard < 0 ? t('turn.anyBoard') : t('turn.board'));
   if (g.v.misere && !g.winner) turnTxt += ' · ' + t('turn.misere');
+  if (g.v.wild && !g.winner && m.seats[ts].kind === 'human' && !m.thinking) turnTxt += ' · ' + t('turn.wild');
   $('.hud-turn', hudEl).textContent = turnTxt;
   const human = m.type !== 'demo';
   $('.hb.hint', hudEl).hidden = !human; $('.hb.undo', hudEl).hidden = !human;
@@ -788,11 +792,11 @@ export function banner(app, title, sub, secs = 1.5) {
   setTimeout(() => el.remove(), secs * 1000 + 600);
 }
 
-export function toast(msg) {
+export function toast(msg, ms = 2200) {
   const el = h('div.toast', msg);
   $('#toasts').append(el);
-  setTimeout(() => el.classList.add('out'), 2200);
-  setTimeout(() => el.remove(), 2800);
+  setTimeout(() => el.classList.add('out'), ms);
+  setTimeout(() => el.remove(), ms + 600);
 }
 
 export function roundOver(app, m) {

@@ -41,6 +41,7 @@ export function defaults(server = {}) {
       stats: { ...START_STATS },
       run: null,              // see campaign.newRun
       seenFilms: {},
+      seenRules: {},
       introSeen: false,
     },
     local: [],               // local top list fallback (when the server has none)

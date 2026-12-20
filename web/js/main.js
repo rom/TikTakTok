@@ -188,6 +188,7 @@ class App {
     this.gl.hidden = this.view !== '3d';
     if (this.match && this.view === '3d') {
       this.board3d.setVariant(this.match.game.v);
+      this.match._ownerColors();
       this.layout();
       this.board3d.sync(this.match.game.viewState());
       if (this.match.game.winner && this.match.game.winCells.length) this.board3d.showWin(this.match.game.winCells, this.match.winMark);
@@ -355,7 +356,7 @@ class App {
     if (this.framed) return;
     if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {});
   }
-  toast(msg) { UI.toast(msg); }
+  toast(msg, ms) { UI.toast(msg, ms); }
 
   exit() {
     audio.stopMusic(0.6);
@@ -506,6 +507,14 @@ class Match {
   get turnSeat() { return this.seatOf(this.g.turn); }
   markOfSeat(seat) { return seat === this.firstSeat ? X : O; }
 
+  /** Player 1/2 → colour of the character in that seat (used for the wild owner tags). */
+  _ownerColors() {
+    const a = this.app, col = (p) => a.chars[this.seatOf(p)]?.art.color || '#ffffff';
+    const colors = { 1: col(1), 2: col(2) };
+    a.board2d.setOwnerColors?.(colors);
+    a.board3d?.setOwnerColors?.(colors);
+  }
+
   canHumanPlay() { return this.active && !this.thinking && this.seats[this.turnSeat].kind === 'human'; }
 
   nextRound() {
@@ -524,6 +533,7 @@ class Match {
     a.board2d.setGhost(this.markOfSeat('left'));
     if (a.view === '3d' && !a.board3d) { a.setView('3d'); }
     if (a.board3d) a.board3d.setVariant(this.g.v);
+    this._ownerColors();
     a.gl.hidden = a.view !== '3d';
     a.layout();
     a.board.sync(this.g.viewState());
@@ -532,6 +542,9 @@ class Match {
     a.sfx('page');
     UI.hudRefresh(a);
     UI.banner(a, t('round.title', { n: this.round }), t('variant.' + variant), 1.6);
+    // first wild round ever: explain that both players may use either mark
+    const seen = a.store.progress.seenRules || (a.store.progress.seenRules = {});
+    if (this.g.v.wild && this.type !== 'demo' && !seen.wild) { seen.wild = true; a.store.save(); setTimeout(() => a.toast(t('toast.wildIntro'), 9000), 1500); }
     this.timer = setTimeout(() => this.turn(), this.type === 'demo' ? 900 : 1300);
   }
 

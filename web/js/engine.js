@@ -301,7 +301,15 @@ export class Game {
       activeBoards: this.v.ultimate ? [...Array(9).keys()].filter((b) => !this.boardWin[b] && (this.nextBoard < 0 || this.nextBoard === b)) : null,
       boardWinners: this.boardWin, winner: this.winner,
       fadeQueues: this.v.fade ? this.queues : null,
+      owners: this.v.wild ? this.owners() : null,
     };
+  }
+
+  /** Player (1|2) who placed the mark on each cell, 0 for empty cells. */
+  owners() {
+    const o = new Int8Array(this.geo.n);
+    for (const m of this.moves) { o[m.cell] = m.player; if (m.removed >= 0) o[m.removed] = 0; }
+    return o;
   }
 
   /** Compact move list for saving / workers. */

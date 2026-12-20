@@ -180,6 +180,8 @@ export class Board3D {
 
   setCursor(idx) { this.cursor = idx == null ? -1 : idx; }
   setHover(idx) { this.hover = idx == null ? -1 : idx; }
+  /** Colours of player 1 and 2; in wild each piece gets a tag in its owner's colour. */
+  setOwnerColors(colors) { this.ownerColors = colors; for (const m of this.ownerMeshes || []) m.userData.who = 0; }
   setReducedMotion(on) { this.rm = !!on; }
   setQuality(q) { this.quality = clamp(q | 0, 0, 2); this._applyShadowQuality(); }
   setAdaptive(on) { this.adaptive = !!on; }
@@ -787,6 +789,8 @@ export class Board3D {
   // ---------------------------------------------------------------- overlays
 
   _buildOverlays() {
+    this.ownerMeshes = []; // owner tags (wild), created on demand in _updateOwners
+
     const L = this.L, light = this.theme.ui === 'light';
     const blend = light ? THREE.NormalBlending : THREE.AdditiveBlending;
     const mk = (geo, opacity, order = 15) => {
@@ -904,6 +908,34 @@ export class Board3D {
       else { lm.position.y += 0.006; lm.scale.setScalar(L.cellSize * 1.02); }
       lm.material.opacity = 0.35 + (this.rm ? 0 : 0.18 * Math.sin(t * 3));
     }
+    this._updateOwners();
+  }
+
+  /** Wild: a small bar in the owner's colour in front of every landed piece (flat boards). */
+  _updateOwners() {
+    const L = this.L, st = this.state, owners = st && st.owners;
+    const pool = this.ownerMeshes || (this.ownerMeshes = []);
+    let used = 0;
+    if (owners && this.ownerColors && L.type !== 'rack' && this.boardGroup) {
+      const cs = L.cellSize;
+      for (const [idx, p] of this.pieces) {
+        const who = owners[idx], col = who && this.ownerColors[who];
+        if (!col || p.removing || !(p.landed || p.done) || idx >= L.n) continue;
+        let m = pool[used];
+        if (!m) {
+          m = new THREE.Mesh(new THREE.ShapeGeometry(A.roundedRect(cs * 0.46, cs * 0.085, cs * 0.042), 4),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }));
+          m.rotation.x = -Math.PI / 2; m.renderOrder = 15;
+          this.boardGroup.add(m); pool.push(m);
+        }
+        if (m.userData.who !== who) { m.material.color.set(col); m.userData.who = who; }
+        L.pos(idx, m.position);
+        m.position.y += 0.008; m.position.z += cs * 0.4;
+        m.visible = true;
+        used++;
+      }
+    }
+    for (let i = used; i < pool.length; i++) pool[i].visible = false;
   }
 
   // ---------------------------------------------------------------- ultimate

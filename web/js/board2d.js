@@ -34,6 +34,8 @@ export class Board2D {
   }
   setTheme(t) { this.theme = t; this.surface = null; this.dirty = true; }
   setGhost(mark) { this.ghost = mark; }
+  /** Colours of player 1 and 2; in wild every mark gets a tag in its owner's colour. */
+  setOwnerColors(colors) { this.ownerColors = colors; }
   layout(r) {
     const same = this.rect && r.x === this.rect.x && r.y === this.rect.y && r.w === this.rect.w && r.h === this.rect.h;
     this.rect = { ...r };
@@ -542,6 +544,21 @@ export class Board2D {
         ctx.strokeStyle = rgba(t.accent, 0.35 + 0.35 * pulse); ctx.lineWidth = Math.max(2, this.cs * 0.08);
         roundRect(ctx, a.x - 3, a.y - 3, z.x + z.s - a.x + 6, z.y + z.s - a.y + 6, this.cs * 0.25); ctx.stroke();
         ctx.fillStyle = rgba(t.accent, 0.06); ctx.fill();
+      }
+      ctx.restore();
+    }
+    // wild: who placed which mark (a tag in the owner's colour under each mark)
+    if (st && st.owners && this.ownerColors) {
+      ctx.save();
+      for (const [c, m] of this.marks) {
+        const who = st.owners[c];
+        const col = who && this.ownerColors[who];
+        if (!col || this.drops.has(c)) continue;
+        const r = this.cellRect(c), w = r.s * 0.44, hh = Math.max(3, r.s * 0.075);
+        ctx.globalAlpha = clamp(m.t * 1.5);
+        roundRect(ctx, r.cx - w / 2, r.y + r.s * 0.93 - hh, w, hh, hh / 2);
+        ctx.fillStyle = col; ctx.fill();
+        ctx.lineWidth = Math.max(1, hh * 0.22); ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.stroke();
       }
       ctx.restore();
     }

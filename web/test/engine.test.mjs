@@ -34,6 +34,26 @@ test('wild: either mark completes', () => {
   assert.equal(g.winner, 1);
 });
 
+test('wild: owners record who placed each mark, whatever the mark', () => {
+  const g = new Game('wild');
+  play(g, 0, 4 + WILD_O, 8 + WILD_O); // player 1 X at 0, player 2 O at 4, player 1 O at 8
+  const v = g.viewState();
+  assert.deepEqual([...v.owners], [1, 0, 0, 0, 2, 0, 0, 0, 1]);
+  assert.equal(g.cells[8], 2); // the mark is O even though player 1 placed it
+  g.undo();
+  assert.equal(g.viewState().owners[8], 0);
+  assert.equal(new Game('classic').viewState().owners, null);
+});
+
+test('wild: the AI completes a line of the opponent\'s marks to win', () => {
+  const g = new Game('wild');
+  play(g, 0, 4 + WILD_O, 1); // X X _ on the top row, the AI (player 2) to move
+  const m = chooseMove(g, { skill: 1, timeMs: 200, seed: 1 });
+  assert.equal(m.move ?? m, 2); // plain move = X: X X X wins for the mover
+  g.play(m.move ?? m);
+  assert.equal(g.winner, 2);
+});
+
 test('fading: the oldest mark vanishes and undo restores it', () => {
   const g = new Game('fading');
   play(g, 0, 4, 1, 8, 5, 3); // X 0,1,5  O 4,8,3

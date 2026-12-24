@@ -10,7 +10,7 @@ How to play TikTakTok. Building, running and configuring the server is in
 Open the server's address in a browser (for example `http://localhost:8080/`).
 The first time, *Press start* plays the intro film (it can be skipped with a
 click, Space or Esc). Change the language at any time with the **flags** in
-the top right corner of the title screen, in the pause menu or under
+the top right corner of any menu, also when the game is paused, or under
 *Settings → General*.
 
 ## The title screen

@@ -52,9 +52,10 @@ class App {
     progress(0.4);
     const s = this.store.settings;
     const urlLang = this.params.get('lang');
-    setLanguage(urlLang || (s.language === 'auto' ? detectLanguage() : s.language));
+    setLanguage(urlLang || (s.language === 'auto' ? detectLanguage(server.language) : s.language));
     onLanguage(() => { UI.refresh(this); document.title = t('app.title'); });
     document.title = t('app.title');
+    UI.mountFlags(this);
     this.view = this.params.get('view') || s.view || '2d';
 
     // canvases

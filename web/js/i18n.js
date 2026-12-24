@@ -12,12 +12,13 @@ export async function loadLanguages() {
     dicts[l] = await r.json();
   }));
 }
-export function detectLanguage() {
+/** The first of the browser's languages that the game has; else the server's default. */
+export function detectLanguage(fallback) {
   for (const l of navigator.languages || [navigator.language || 'en']) {
     const s = String(l).slice(0, 2).toLowerCase();
     if (LANGS.includes(s)) return s;
   }
-  return 'en';
+  return LANGS.includes(fallback) ? fallback : 'en';
 }
 export function setLanguage(l) {
   if (!LANGS.includes(l)) l = 'en';

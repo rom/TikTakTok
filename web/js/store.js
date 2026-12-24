@@ -14,7 +14,7 @@ export const DEFAULT_KEYS = {
 export function defaults(server = {}) {
   return {
     settings: {
-      language: server.language && server.language !== 'auto' ? server.language : 'auto',
+      language: 'auto',        // follow the browser
       name: server.playerName || '',
       difficulty: server.defaultDifficulty || 'normal',
       variant: server.variant || 'classic',

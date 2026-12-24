@@ -1,6 +1,6 @@
 // DOM user interface: screens, dialogs, HUD, speech bubbles, banners.
 // Built with a tiny element helper; all text goes through i18n.
-import { t, tr, getLanguage, setLanguage, LANGS, num, dateFmt } from './i18n.js';
+import { t, tr, getLanguage, setLanguage, detectLanguage, LANGS, num, dateFmt } from './i18n.js';
 import { VARIANTS, VARIANT_IDS, X, O } from './engine.js';
 import * as C from './campaign.js';
 import { CHARACTERS, REGULAR, BOSSES } from './art/characters.js';
@@ -10,6 +10,7 @@ import { THEMES, THEME_IDS } from './themes.js';
 import { ACTIONS, DEFAULT_KEYS } from './store.js';
 import { keyLabel } from './input.js';
 import { audio } from './audio.js';
+import * as corner from './langflags.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -45,12 +46,22 @@ const FLAGS = {
   sv: 'viewBox="0 0 60 36"><clipPath id="d"><rect width="60" height="36" rx="4"/></clipPath><g clip-path="url(#d)"><rect width="60" height="36" fill="#006AA7"/><path d="M0,18h60M22,0v36" stroke="#FECC00" stroke-width="7"/></g>',
 };
 
-/** Language flag buttons. */
-export function flags(app, big = false) {
-  return h('div.flags' + (big ? '.big' : ''), { role: 'group', 'aria-label': t('settings.language') },
+function pickLanguage(app, l) {
+  app.store.settings.language = l; app.store.save(); setLanguage(l); app.sfx('select');
+}
+
+/** The flags in the top right corner of the screens and dialogs. */
+export function mountFlags(app) {
+  corner.mountFlags({ en: 'English', sv: 'Svenska' }, (l) => svg(FLAGS[l]), (l) => pickLanguage(app, l));
+  corner.showFlags(true);
+}
+
+/** Language flag buttons with names, for the settings. */
+function flags(app) {
+  return h('div.flags.big', { role: 'group', 'aria-label': t('settings.language') },
     LANGS.map((l) => h('button.flag' + (getLanguage() === l ? '.on' : ''), {
       title: t('lang.' + l), 'aria-label': t('lang.' + l), 'aria-pressed': String(getLanguage() === l),
-      onclick: () => { app.store.settings.language = l; app.store.save(); setLanguage(l); app.sfx('select'); },
+      onclick: () => pickLanguage(app, l),
     }, svg(FLAGS[l]), h('span', t('lang.short.' + l)))));
 }
 
@@ -80,14 +91,12 @@ function focusFirst(el) {
   });
 }
 
-/** Re-render the current screen (language change). */
+/** Re-render the current screen, or the game's HUD, and the dialogs on it (language change). */
 export function refresh(app) {
-  if (current) {
-    const keepDialogs = dialogStack.length;
-    if (!keepDialogs) mount(app, current.name, current.build, current.opts);
-    else { const d = dialogStack[dialogStack.length - 1]; closeDialog(); d.reopen && d.reopen(); }
-  }
+  const dialogs = dialogStack;
   if (app.match) hud(app, app.match);
+  else if (current) mount(app, current.name, current.build, current.opts);
+  for (const d of dialogs) d.reopen();
 }
 
 export function hideAll() { $('#ui').hidden = true; $('#hud').hidden = true; }
@@ -171,7 +180,7 @@ function btn(label, onclick, opts = {}) {
 }
 function backBtn(app, to = title) { return btn(t('ui.back'), () => { app.sfx('back'); to(app); }, { icon: '‹', cls: 'back' }); }
 function header(app, titleText, to) {
-  return h('header.bar', backBtn(app, to), h('h2', titleText), flags(app));
+  return h('header.bar', backBtn(app, to), h('h2', titleText));
 }
 function seg(options, value, onchange, cls = '') {
   return h('div.seg' + (cls ? '.' + cls : ''), { role: 'radiogroup' }, options.map(([v, label]) =>
@@ -219,7 +228,7 @@ export function title(app, opts = {}) {
       return h('div', h('div.logo-wrap', logo()), h('div.press', btn(t('title.pressStart'), async () => {
         audio.unlock(); app.store.progress.introSeen = true; app.store.save();
         await app.film('intro'); title(app);
-      }, { autofocus: true, cls: 'big' }), btn(t('title.skipIntro'), () => { app.store.progress.introSeen = true; app.store.save(); title(app); }, { cls: 'ghost' })), h('div.corner', flags(app, true)));
+      }, { autofocus: true, cls: 'big' }), btn(t('title.skipIntro'), () => { app.store.progress.introSeen = true; app.store.save(); title(app); }, { cls: 'ghost' })));
     }
     const run = app.store.progress.run;
     items.push(btn(run ? t('menu.continue', { n: run.level }) : t('menu.campaign'), () => campaign(app), { icon: '★', autofocus: true, cls: 'primary' }));
@@ -232,7 +241,6 @@ export function title(app, opts = {}) {
     if (app.canExit) items.push(btn(app.framed ? t('menu.exitArcade') : t('menu.exit'), () => app.exit(), { icon: '⏏', cls: 'ghost' }));
     const st = app.store.progress.stats, rk = C.rank(st.xp);
     return h('div',
-      h('div.corner', flags(app, true)),
       h('div.logo-wrap', logo(), h('p.tagline', t('app.tagline'))),
       h('nav.menu.glass', items),
       h('div.title-foot',
@@ -301,9 +309,8 @@ export function campaign(app, opts = {}) {
   }, opts);
 }
 
-function newRunDialog(app, startLevel) {
+function newRunDialog(app, startLevel, diff = app.store.settings.difficulty) {
   const s = app.store.settings;
-  let diff = s.difficulty;
   const d = dialog(app, 'newrun', [
     h('h2', t('run.new')),
     h('p', startLevel > 1 ? t('run.fromText', { n: startLevel }) : t('run.newText')),
@@ -316,13 +323,18 @@ function newRunDialog(app, startLevel) {
       closeDialog();
       briefing(app, startLevel);
     }, { cls: 'primary', autofocus: true })),
-  ]);
+  ], { reopen: () => newRunDialog(app, startLevel, diff) });
   return d;
+}
+
+function confirmReset(app) {
+  dialog(app, 'confirm', [h('h2', t('settings.resetProgress')), h('p', t('settings.resetProgressText')),
+    h('div.actions', btn(t('ui.cancel'), closeDialog, { cls: 'ghost', autofocus: true }), btn(t('settings.reset'), () => { app.store.resetProgress(); closeDialog(); app.toast(t('toast.reset')); }, { cls: 'danger' }))], { reopen: () => confirmReset(app) });
 }
 
 function confirmEndRun(app) {
   dialog(app, 'confirm', [h('h2', t('run.end')), h('p', t('run.endText')),
-    h('div.actions', btn(t('ui.cancel'), () => closeDialog(), { cls: 'ghost', autofocus: true }), btn(t('run.end'), async () => { closeDialog(); await finishRun(app, 'ended'); }, { cls: 'danger' }))]);
+    h('div.actions', btn(t('ui.cancel'), () => closeDialog(), { cls: 'ghost', autofocus: true }), btn(t('run.end'), async () => { closeDialog(); await finishRun(app, 'ended'); }, { cls: 'danger' }))], { reopen: () => confirmEndRun(app) });
 }
 
 /** Level briefing: the opponent, rules and stakes. */
@@ -350,10 +362,10 @@ export function briefing(app, level) {
       h('div', h('small', t('brief.you')), h('b', '♥ ' + C.hearts(p.stats) + ' · ✦ ' + C.damage(p.stats)))),
     h('p.small', practice ? t('brief.practice') : t('brief.rules')),
     h('div.actions', btn(t('ui.back'), () => { closeDialog(); campaign(app); }, { cls: 'ghost' }), btn(t('brief.start'), start, { cls: 'primary', autofocus: true })),
-  ], { onClose: () => {} });
+  ], { onClose: () => {}, reopen: () => briefing(app, level) });
 }
 
-export function levelComplete(app, r) {
+export function levelComplete(app, r, counted = false) {
   const m = app.match, practice = m && m.o.practice;
   const after = r.after, before = r.before;
   const statRow = (icon, label, a, b) => h('li', h('span', icon + ' ' + label), h('b.count', { dataset: { from: a, to: b } }, a), h('em', '+' + (b - a)));
@@ -366,8 +378,9 @@ export function levelComplete(app, r) {
       btn(t('ui.menu'), () => { closeDialog(); app.toMenu('campaign'); }, { cls: 'ghost' }),
       r.final ? btn(t('result.submit'), async () => { closeDialog(); await finishRun(app, 'champion'); }, { cls: 'primary', autofocus: true })
         : btn(t('result.next'), () => { closeDialog(); app.stopMatch(); briefing(app, Math.min(40, r.level + 1)); }, { cls: 'primary', autofocus: true })),
-  ], { onClose: false });
-  countUp(d);
+  ], { onClose: false, reopen: () => levelComplete(app, r, true) });
+  if (counted) for (const el of $$('.count', d)) el.textContent = num(+el.dataset.to);
+  else countUp(d);
   if (practice) return;
 }
 
@@ -392,7 +405,7 @@ export function levelFailed(app, r) {
       btn(t('ui.menu'), () => { closeDialog(); if (out) finishRun(app, 'gameover'); else app.toMenu('campaign'); }, { cls: 'ghost' }),
       out ? btn(t('result.submit'), () => { closeDialog(); finishRun(app, 'gameover'); }, { cls: 'primary', autofocus: true })
         : btn(t('result.retry'), () => { closeDialog(); app.stopMatch(); briefing(app, r.level); }, { cls: 'primary', autofocus: true })),
-  ], { onClose: false });
+  ], { onClose: false, reopen: () => levelFailed(app, r) });
 }
 
 /** End the run: submit the score to the top 10 and show the list. */
@@ -422,20 +435,26 @@ async function finishRun(app, why) {
 }
 
 function askName(app, name, score) {
-  return new Promise((res) => {
-    const input = h('input.name', { type: 'text', maxlength: '16', value: name || '', autocomplete: 'nickname', 'aria-label': t('settings.name'), autofocus: true });
-    const ok = () => { const v = input.value.trim().replace(/[^\p{L}\p{N} ._-]/gu, '').slice(0, 16); if (!v) { input.focus(); return; } closeDialog(); res(v); };
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
-    dialog(app, 'askname', [h('h2', t('scores.enter')), h('p.points', t('run.score') + ' ', h('b', num(score))), input,
-      h('div.actions', btn(t('ui.skip'), () => { closeDialog(); res(null); }, { cls: 'ghost' }), btn(t('ui.ok'), ok, { cls: 'primary' }))], { onClose: false });
-  });
+  return new Promise((res) => showAskName(app, name, score, res));
+}
+function showAskName(app, name, score, res) {
+  const input = h('input.name', { type: 'text', maxlength: '16', value: name || '', autocomplete: 'nickname', 'aria-label': t('settings.name'), autofocus: true });
+  const ok = () => { const v = input.value.trim().replace(/[^\p{L}\p{N} ._-]/gu, '').slice(0, 16); if (!v) { input.focus(); return; } closeDialog(); res(v); };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
+  dialog(app, 'askname', [h('h2', t('scores.enter')), h('p.points', t('run.score') + ' ', h('b', num(score))), input,
+    h('div.actions', btn(t('ui.skip'), () => { closeDialog(); res(null); }, { cls: 'ghost' }), btn(t('ui.ok'), ok, { cls: 'primary' }))], { onClose: false, reopen: () => showAskName(app, input.value, score, res) });
 }
 
 // ------------------------------------------------------------ quick play & duo
 
-function gameSetup(app, duoMode) {
+/** What is chosen on the setup screen. */
+function setupState(app) {
   const s = app.store.settings;
-  const st = { variant: s.variant, difficulty: s.difficulty, opponent: REGULAR.find((x) => x !== s.avatar), scene: s.scenario, avatar: s.avatar, avatar2: REGULAR.find((x) => x !== s.avatar) };
+  return { variant: s.variant, difficulty: s.difficulty, opponent: REGULAR.find((x) => x !== s.avatar), scene: s.scenario, avatar: s.avatar, avatar2: REGULAR.find((x) => x !== s.avatar) };
+}
+
+function gameSetup(app, duoMode, st) {
+  const s = app.store.settings;
   const preview = () => {
     const scene = st.scene === 'auto' ? C.HOME[duoMode ? st.avatar2 : st.opponent] : st.scene;
     app.stage.set(scene, 'day', 11);
@@ -473,8 +492,8 @@ function sceneSelect(value, onchange) {
   sel.value = value;
   return sel;
 }
-export function quick(app) { app.stage.set('gameroom', 'day', 2); mount(app, 'quick', () => gameSetup(app, false)); }
-export function duo(app) { mount(app, 'duo', () => gameSetup(app, true)); }
+export function quick(app) { app.stage.set('gameroom', 'day', 2); const st = setupState(app); mount(app, 'quick', () => gameSetup(app, false, st)); }
+export function duo(app) { const st = setupState(app); mount(app, 'duo', () => gameSetup(app, true, st)); }
 
 /** Tiny SVG preview of a variant's board. */
 function miniBoard(v) {
@@ -518,7 +537,7 @@ export function settings(app, opts = {}) {
     switch (tab) {
       case 'general':
         body = [
-          row(t('settings.language'), flags(app, true)),
+          row(t('settings.language'), flags(app)),
           row(t('settings.name'), h('input', { type: 'text', maxlength: '16', value: s.name, oninput: (e) => set('name', e.target.value.trim().slice(0, 16)) })),
           row(t('settings.difficulty'), seg(C.DIFFICULTIES.map((x) => [x, t('difficulty.' + x)]), s.difficulty, (v) => set('difficulty', v), 'wrap'), t('settings.difficultyHint')),
           row(t('settings.aiSpeed'), range(0.25, 2, 0.05, s.aiSpeed, (v) => set('aiSpeed', v), (v) => '×' + v.toFixed(2))),
@@ -574,8 +593,8 @@ export function settings(app, opts = {}) {
         body = [
           row(t('settings.intro'), btn(t('settings.watch'), async () => { await app.film('intro'); settings(app, { tab: 'data' }); })),
           row(t('settings.films'), h('div.wrapbtns', ['boss-10', 'boss-20', 'boss-30', 'boss-40', 'ending'].map((f) => btn(t('film.' + f), async () => { await app.film(f); settings(app, { tab: 'data' }); }, { cls: 'small', disabled: !app.store.progress.seenFilms[f] && !app.server.unlockAll })))),
-          row(t('settings.resetProgress'), btn(t('settings.reset'), () => dialog(app, 'confirm', [h('h2', t('settings.resetProgress')), h('p', t('settings.resetProgressText')), h('div.actions', btn(t('ui.cancel'), closeDialog, { cls: 'ghost', autofocus: true }), btn(t('settings.reset'), () => { app.store.resetProgress(); closeDialog(); app.toast(t('toast.reset')); }, { cls: 'danger' }))]), { cls: 'danger' })),
-          row(t('settings.resetSettings'), btn(t('settings.reset'), () => { app.store.resetSettings(); app.saveSettings(); setLanguage(app.store.settings.language === 'auto' ? 'en' : app.store.settings.language); settings(app, { tab: 'data' }); }, { cls: 'ghost' })),
+          row(t('settings.resetProgress'), btn(t('settings.reset'), () => confirmReset(app), { cls: 'danger' })),
+          row(t('settings.resetSettings'), btn(t('settings.reset'), () => { app.store.resetSettings(); app.saveSettings(); setLanguage(detectLanguage(app.server.language)); settings(app, { tab: 'data' }); }, { cls: 'ghost' })),
         ];
         break;
     }
@@ -673,7 +692,6 @@ export function pause(app) {
   const m = app.match;
   dialog(app, 'pause', [
     h('h2', t('pause.title')),
-    flags(app, true),
     h('nav.menu', btn(t('pause.resume'), closeDialog, { autofocus: true, cls: 'primary', icon: '▶' }),
       m.type !== 'campaign' ? btn(t('pause.restart'), () => { closeDialog(); app.startMatch(m.o); }, { icon: '↻' }) : null,
       btn(t('pause.view', { v: app.view === '3d' ? '2D' : '3D' }), () => { closeDialog(); app.setView(app.view === '3d' ? '2d' : '3d'); }, { icon: '◩' }),
@@ -685,7 +703,7 @@ export function pause(app) {
         else app.toMenu(m.type === 'campaign' ? 'campaign' : 'title');
       }, { icon: '⌂', cls: 'ghost' }),
       app.canExit ? btn(app.framed ? t('menu.exitArcade') : t('menu.exit'), () => app.exit(), { icon: '⏏', cls: 'ghost' }) : null),
-  ]);
+  ], { reopen: () => pause(app) });
 }
 
 /** Compact settings during a game. */
@@ -693,7 +711,7 @@ function settingsDialog(app) {
   const s = app.store.settings;
   const set = (k, v) => { s[k] = v; app.saveSettings(); };
   dialog(app, 'settingsdlg', [h('h2', t('menu.settings')), h('div.form',
-    row(t('settings.language'), flags(app, true)),
+    row(t('settings.language'), flags(app)),
     row(t('settings.view'), seg([['2d', '2D'], ['3d', '3D']], app.view, (v) => app.setView(v))),
     row(t('settings.theme'), seg(THEME_IDS.map((id) => [id, tr(THEMES[id].name)]), s.theme, (v) => { s.xColor = s.oColor = s.accent = ''; set('theme', v); }, 'wrap')),
     row(t('settings.music'), range(0, 1, 0.05, s.musicVolume, (v) => set('musicVolume', v))),
@@ -801,7 +819,7 @@ export function roundOver(app, m) {
   const winSeat = w === 3 ? null : m.seatOf(w);
   const txt = !winSeat ? t('round.draw') : m.type === 'duo' ? t('round.wins', { name: m.seats[winSeat].name }) : winSeat === 'left' ? t('round.youWin') : t('round.theyWin', { name: m.seats.right.name });
   dialog(app, 'roundover', [h('h2', txt), h('p.tally', m.seats.left.name + ' ' + m.score.left + ' – ' + m.score.right + ' ' + m.seats.right.name + (m.score.draws ? ' · ' + t('round.draws', { n: m.score.draws }) : '')),
-    h('div.actions', btn(t('ui.menu'), () => { closeDialog(); app.toMenu('title'); }, { cls: 'ghost' }), btn(t('round.again'), () => { closeDialog(); m.nextRound(); }, { cls: 'primary', autofocus: true }))], { onClose: false });
+    h('div.actions', btn(t('ui.menu'), () => { closeDialog(); app.toMenu('title'); }, { cls: 'ghost' }), btn(t('round.again'), () => { closeDialog(); m.nextRound(); }, { cls: 'primary', autofocus: true }))], { onClose: false, reopen: () => roundOver(app, m) });
 }
 
 /** Per-frame UI work: HUD portraits, bubble positions. */

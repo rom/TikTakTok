@@ -43,7 +43,7 @@ from phones to 4K TVs, and slots into
 - **Top 10 lists** per difficulty, kept by the server.
 - **Demo mode** (AI against AI, also starts by itself when idle) and **built-in help**
   that explains every rule set, the campaign and the controls.
-- **Languages**: English and Swedish, one click on a flag on the title screen or in
+- **Languages**: English and Swedish, one click on a flag in the top right corner or in
   the settings.
 - **Settings**: remap every key (two keys per action), gamepad, colours of X and O,
   board theme, scene, view, volumes, quality, reduced motion, AI speed.
